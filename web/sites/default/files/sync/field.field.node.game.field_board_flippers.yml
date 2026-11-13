@@ -1,0 +1,23 @@
+uuid: 1b4a679d-0c03-4b05-a807-94babc8ea052
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.node.field_board_flippers
+    - node.type.game
+id: node.game.field_board_flippers
+field_name: field_board_flippers
+entity_type: node
+bundle: game
+label: 'Flippers driven by the boards'
+description: 'The IO boards drive the flippers on their own from game start to game over, as on Williams System 3 to 6, and ignore the ROM''s flipper coils and the game-on solenoid. Each flipper''s button, EOS and windings must be on the same board. Flippers then stay live between balls, and the service menu''s flipper coil test does not fire them. Needs IO board firmware 0.5.0.'
+required: false
+translatable: false
+default_value:
+  -
+    value: 0
+default_value_callback: ''
+settings:
+  on_label: 'On'
+  off_label: 'Off'
+field_type: boolean

@@ -9,6 +9,7 @@ dependencies:
     - field.field.node.game.field_ball_save_max_ball
     - field.field.node.game.field_ball_save_seconds
     - field.field.node.game.field_ball_save_start_on
+    - field.field.node.game.field_board_flippers
     - field.field.node.game.field_coil_gi_mappings
     - field.field.node.game.field_coin_door_closed_switch
     - field.field.node.game.field_colorization
@@ -140,6 +141,7 @@ hidden:
   field_ball_save_max_ball: true
   field_ball_save_seconds: true
   field_ball_save_start_on: true
+  field_board_flippers: true
   field_em_add_player_ball: true
   field_em_ball_count: true
   field_em_balls_per_game: true

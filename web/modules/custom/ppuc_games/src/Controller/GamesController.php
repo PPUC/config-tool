@@ -124,6 +124,32 @@ class GamesController extends ControllerBase {
     };
   }
 
+  /**
+   * Adds `boardFlippers: true` right after gameOnSolenoid when it is ticked.
+   *
+   * The IO boards then drive the flippers on their own from game start to game
+   * over and ignore the ROM's flipper coils and the game-on solenoid; libppuc
+   * picks the flipper windings and refuses a game whose flipper button or EOS
+   * is on another board. Left out when unticked, so an export of every game
+   * that does not use it stays exactly as it was.
+   */
+  protected function withBoardFlippers(array $yaml, NodeInterface $node): array {
+    if (!$this->getBooleanFieldValue($node, 'field_board_flippers')) {
+      return $yaml;
+    }
+    $result = [];
+    foreach ($yaml as $key => $value) {
+      $result[$key] = $value;
+      if ($key === 'gameOnSolenoid') {
+        $result['boardFlippers'] = TRUE;
+      }
+    }
+    if (!array_key_exists('boardFlippers', $result)) {
+      $result['boardFlippers'] = TRUE;
+    }
+    return $result;
+  }
+
   protected function getBooleanFieldValue(NodeInterface $node, string $field_name): bool {
     return $node->hasField($field_name) && !$node->get($field_name)->isEmpty() && (bool) $node->get($field_name)->value;
   }
@@ -638,6 +664,7 @@ class GamesController extends ControllerBase {
       'pwmOutput' => [],
       'mechs' => [],
     ];
+    $yaml = $this->withBoardFlippers($yaml, $node);
 
     // Device roles are collected as the devices are walked, so a role can only
     // ever name a device that was actually exported. This is why roles live on

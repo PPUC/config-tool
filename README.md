@@ -191,6 +191,18 @@ gun at boot and waits for the result. The wizard therefore ticks "Runs without
 game on" for every motor, exported as `ignoreGameOn`. It lifts that one gate for
 that one output. The coin door still cuts it.
 
+**Flippers driven by the boards.** A game setting, exported as
+`boardFlippers: true`. The IO boards then drive the flippers on their own from
+game start to game over, as on Williams System 3 to 6, and ignore the ROM's
+flipper coils and the game-on solenoid. For a Fliptronic game whose flippers
+drop or come up late because of what reaches them over the bus. Every coil with
+a fast-flip switch that holds while the button is pressed - a power winding
+with its EOS, a hold winding - becomes a board flipper; slings and jets never
+do. Each flipper's button, EOS and windings must be on the same board, or ppuc
+refuses to start. The flippers then stay live between balls and during bonus
+count, and the flipper coil test in the service menu does not fire them. Needs
+IO board firmware 0.5.0.
+
 **Speed.** A ROM may vary a motor's speed by pulsing its driver, and the on/off
 coil state hides that. Dirty Harry's gun gets faster as a game progresses; T2's
 runs at one speed. Tick "Speed set by the ROM", exported as `romSpeed`, for a

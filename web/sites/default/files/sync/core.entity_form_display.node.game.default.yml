@@ -9,6 +9,7 @@ dependencies:
     - field.field.node.game.field_ball_save_max_ball
     - field.field.node.game.field_ball_save_seconds
     - field.field.node.game.field_ball_save_start_on
+    - field.field.node.game.field_board_flippers
     - field.field.node.game.field_coil_gi_mappings
     - field.field.node.game.field_coin_door_closed_switch
     - field.field.node.game.field_colorization
@@ -225,6 +226,13 @@ content:
     region: content
     settings:
       placeholder: ''
+    third_party_settings: {  }
+  field_board_flippers:
+    type: boolean_checkbox
+    weight: 11
+    region: content
+    settings:
+      display_label: true
     third_party_settings: {  }
   field_lamp_locations:
     type: media_library_widget
