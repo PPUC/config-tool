@@ -398,6 +398,9 @@ class GamesController extends ControllerBase {
         'CoilHoldFrames' => $value('field_ini_coil_hold_frames', '3'),
         'CloseCoinDoor' => $value('field_ini_close_coin_door', 'false'),
         'HardReset' => $value('field_ini_hard_reset', 'false'),
+        // On unless switched off: a game saved before the field existed keeps
+        // its high scores.
+        'NvramSave' => $value('field_ini_nvram_save', 'true'),
       ],
       'OutputFilters' => [
         'RoundedCorners' => $value('field_ini_rounded_corners', '0'),

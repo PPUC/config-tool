@@ -409,6 +409,7 @@ class PpucNodeForm extends NodeForm {
           'field_ini_coil_hold_frames',
           'field_ini_close_coin_door',
           'field_ini_hard_reset',
+          'field_ini_nvram_save',
         ],
       ],
       'ppuc_ini_output_filters' => [
@@ -584,6 +585,7 @@ class PpucNodeForm extends NodeForm {
       'field_ini_coil_hold_frames' => $this->t('Number of runtime frames a coil hold stays asserted in libppuc.'),
       'field_ini_close_coin_door' => $this->t('Force the configured coin-door-closed switch closed when it is virtualized.'),
       'field_ini_hard_reset' => $this->t('Use hard reset instead of soft restart on board startup.'),
+      'field_ini_nvram_save' => $this->t('Save NVRAM (high scores, audits, settings) at game over, after the coin door was closed outside a game, and on shutdown. Each save stops the emulation while it writes to the stick. Off, only what PinMAME writes when it is stopped cleanly is kept.'),
       'field_ini_rounded_corners' => $this->t('Radius in pixels for black rounded corners on local DMD outputs.'),
       'field_ini_zedmd_enabled' => $this->t('Enable a USB ZeDMD display.'),
       'field_ini_zedmd_device' => $this->t('Optional fixed ZeDMD serial device. Leave empty for auto-detection.'),
