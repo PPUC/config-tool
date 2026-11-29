@@ -424,7 +424,23 @@ Vio-Brn` for a PWM device, `A / B` for a switch or a matrix part.
 
 ## Game YAML export
 
-The generated game YAML includes optional switch and coil roles used by the
+The game folder download writes the game as two files, the way `ppuc` reads
+them:
+
+- `io-boards.yaml` is the machine's wiring: boards, ports, switches, coils,
+  lamps, the serial line.
+- `game.yaml` is the game itself: the `tilt:` and `ballSave:` blocks (both
+  engines) and, for a game on the GameCore engine, the `emGame:` block. It is
+  left out when the game configures none of the three.
+
+Only `game.yaml` and the rules are needed to run a ROM-less game without any
+boards, such as inside Visual Pinball X through the ppuc plugin. `ppuc` refuses
+a folder where the same block appears in both files, so none of the three is
+ever written to `io-boards.yaml`. The game page offers both files as separate
+downloads too: "Download Game Config" (`io-boards.yaml`) and "Download Game
+Definition" (`game.yaml`).
+
+The generated wiring includes optional switch and coil roles used by the
 runtime safety features:
 
 - Switch nodes and switch matrix switch nodes can be marked as `Button`. When

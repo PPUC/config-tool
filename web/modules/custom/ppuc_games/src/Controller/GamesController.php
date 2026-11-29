@@ -78,6 +78,19 @@ class GamesController extends ControllerBase {
   protected const SLIDE_IMAGE_STYLE = 'ppuc_slide';
 
   protected const CONFIG_FILENAME = 'io-boards.yaml';
+
+  /**
+   * The game's own definition, beside the wiring.
+   *
+   * `emGame:`, `tilt:` and `ballSave:` describe the game, not the machine it
+   * is wired into, and ppuc reads them from game.yaml beside io-boards.yaml.
+   * That split is what lets a game run with no board file at all -- inside
+   * Visual Pinball X as a plugin, say -- by handing over game.yaml and the
+   * rules alone. ppuc still reads the blocks from io-boards.yaml for a folder
+   * from before game.yaml, but refuses a block present in both files, so once
+   * game.yaml is written none of them may stay in io-boards.yaml.
+   */
+  protected const GAME_FILENAME = 'game.yaml';
   protected const PPUC_INI_FILENAME = 'ppuc.ini';
 
   public function __construct(protected FileSystemInterface $fileSystem, protected ExporterInterface $exporter) {}
@@ -620,7 +633,19 @@ class GamesController extends ControllerBase {
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
    * @throws \Drupal\Core\TypedData\Exception\MissingDataException
    */
-  protected function buildYaml(NodeInterface $node, array &$objects): array {
+  /**
+   * Builds the machine's wiring: what goes into io-boards.yaml.
+   *
+   * @param \Drupal\node\NodeInterface $node
+   *   The game.
+   * @param array $objects
+   *   Collects every entity the export touched.
+   * @param array|null $game
+   *   Receives the game's own definition, what goes into game.yaml (see
+   *   buildGameYaml()). It is built here because the device roles it needs are
+   *   collected while the wiring is walked.
+   */
+  protected function buildYaml(NodeInterface $node, array &$objects, ?array &$game = NULL): array {
     /** @var \Drupal\taxonomy\TermInterface $platform */
     $platform = $node->get('field_platform')->entity;
     $yaml = [
@@ -1122,26 +1147,43 @@ class GamesController extends ControllerBase {
       }
     }
 
+    if ($this->getEngine($node) === 'gamecore') {
+      $yaml['engine'] = 'gamecore';
+    }
+
+    $game = $this->buildGameYaml($node, $roles);
+
+    return $yaml;
+  }
+
+  /**
+   * Builds the game's own definition: what goes into game.yaml.
+   *
+   * Empty when there is nothing to write, in which case no game.yaml is
+   * written at all.
+   */
+  protected function buildGameYaml(NodeInterface $node, array $roles): array {
+    $game = [];
+
     // Tilt warnings and ball save work under BOTH engines, so they are emitted
     // for a PinMAME game too: giving an early-electronic ROM features it was
     // never written to have is much of why they exist. The emGame block is
     // GameCore-only.
     $tilt = $this->buildTiltYaml($node, $roles);
     if ($tilt !== []) {
-      $yaml['tilt'] = $tilt;
+      $game['tilt'] = $tilt;
     }
 
     $ball_save = $this->buildBallSaveYaml($node, $roles);
     if ($ball_save !== []) {
-      $yaml['ballSave'] = $ball_save;
+      $game['ballSave'] = $ball_save;
     }
 
     if ($this->getEngine($node) === 'gamecore') {
-      $yaml['engine'] = 'gamecore';
-      $yaml['emGame'] = $this->buildEmGameYaml($node, $roles);
+      $game['emGame'] = $this->buildEmGameYaml($node, $roles);
     }
 
-    return $yaml;
+    return $game;
   }
 
   /**
@@ -1346,6 +1388,8 @@ class GamesController extends ControllerBase {
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException|\Drupal\Core\TypedData\Exception\MissingDataException
    */
   public function streamPinMameYaml(NodeInterface $node): Response {
+    // The wiring only. The game's definition is its own download, and the two
+    // files have to stay apart: ppuc refuses a block present in both.
     $objects = [];
 
     return new Response(
@@ -1354,6 +1398,30 @@ class GamesController extends ControllerBase {
       [
         'Content-Type' => 'application/yaml',
         'Content-Disposition' => $this->attachment(self::CONFIG_FILENAME),
+      ]
+    );
+  }
+
+  /**
+   * Streams the game's own definition, game.yaml.
+   *
+   * A game with no tilt, ball save or GameCore configuration has none, and its
+   * game folder carries no game.yaml either.
+   */
+  public function streamGameYaml(NodeInterface $node): Response {
+    $objects = [];
+    $game = [];
+    $this->buildYaml($node, $objects, $game);
+    if ($game === []) {
+      throw new NotFoundHttpException('This game has no tilt, ball save or GameCore configuration to export.');
+    }
+
+    return new Response(
+      Yaml::encode($game),
+      200,
+      [
+        'Content-Type' => 'application/yaml',
+        'Content-Disposition' => $this->attachment(self::GAME_FILENAME),
       ]
     );
   }
@@ -2354,7 +2422,11 @@ TXT;
     $this->prepareGameFolderSkeleton($game_folder, $rom);
 
     $objects = [];
-    file_put_contents($game_folder . '/' . self::CONFIG_FILENAME, Yaml::encode($this->buildYaml($node, $objects)));
+    $game = [];
+    file_put_contents($game_folder . '/' . self::CONFIG_FILENAME, Yaml::encode($this->buildYaml($node, $objects, $game)));
+    if ($game !== []) {
+      file_put_contents($game_folder . '/' . self::GAME_FILENAME, Yaml::encode($game));
+    }
     file_put_contents($game_folder . '/' . self::PPUC_INI_FILENAME, $this->buildPpucIni($node));
     $this->writeRuleFiles($node, $game_folder . '/rules');
     $this->writeSlideFiles($node, $game_folder . '/slides');
@@ -2415,14 +2487,18 @@ TXT;
     $this->exporter->setForceUpdate(FALSE);
 
     $objects = [];
-    $yaml = $this->buildYaml($node, $objects);
+    $game = [];
+    $yaml = $this->buildYaml($node, $objects, $game);
     foreach ($objects as $object) {
       $this->exporter->exportEntity($object);
     }
 
     $project_folder = $export_folder . '/ppuc';
     $this->fileSystem->prepareDirectory($project_folder, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
-    file_put_contents($project_folder . '/game.yml', Yaml::encode($yaml));
+    // game.yml here is a reference copy for whoever unpacks the content
+    // archive, not a game folder ppuc loads, so it keeps wiring and game
+    // definition in one file.
+    file_put_contents($project_folder . '/game.yml', Yaml::encode($yaml + $game));
     file_put_contents($project_folder . '/ppuc.ini', $this->buildPpucIni($node));
 
     foreach ($this->getRuleNodes($node) as $rule) {

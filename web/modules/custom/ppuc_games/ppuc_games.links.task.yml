@@ -8,6 +8,11 @@ ppuc_games.yaml:
   base_route: entity.node.canonical
   title: 'Download Game Config'
 
+ppuc_games.game_yaml:
+  route_name: ppuc_games.game_yaml
+  base_route: entity.node.canonical
+  title: 'Download Game Definition'
+
 ppuc_games.settings:
   route_name: ppuc_games.settings
   base_route: entity.node.canonical

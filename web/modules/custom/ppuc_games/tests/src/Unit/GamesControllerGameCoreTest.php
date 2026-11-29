@@ -25,6 +25,10 @@ use ReflectionClass;
  * Second, a game left on the default PinMAME engine must export exactly as it
  * did before. If that ever stops being true, every existing game's YAML changes
  * on the next save.
+ *
+ * The blocks go into game.yaml, not io-boards.yaml: ppuc refuses a block that
+ * appears in both, and game.yaml alone is what a game without boards (the VPX
+ * plugin) is handed.
  */
 #[CoversClass(GamesController::class)]
 #[Group('ppuc_games')]
@@ -286,4 +290,61 @@ class GamesControllerGameCoreTest extends TestCase {
 
     $this->assertSame([50000], $em['replay']['thresholds']);
   }
+
+  // --- game.yaml --------------------------------------------------------
+
+  public function testTheGameFileIsGameYamlBesideIoBoardsYaml(): void {
+    // Both names are the contract with ppuc, which opens them by name.
+    $reflection = new ReflectionClass(GamesController::class);
+    $this->assertSame('io-boards.yaml', $reflection->getConstant('CONFIG_FILENAME'));
+    $this->assertSame('game.yaml', $reflection->getConstant('GAME_FILENAME'));
+  }
+
+  public function testAGameWithNothingToDefineHasNoGameYaml(): void {
+    // A plain PinMAME game with no tilt or ball save roles: the export writes
+    // no game.yaml, exactly as the folder looked before the split.
+    $this->assertSame([], $this->call('buildGameYaml', $this->node([]), []));
+  }
+
+  public function testTiltAndBallSaveGoToGameYamlForAPinmameGame(): void {
+    $node = $this->node(['field_ball_save_enabled' => 1]);
+    $game = $this->call('buildGameYaml', $node, [
+      'tilt' => [4],
+      'trough' => [11],
+      'troughKick' => [1],
+    ]);
+
+    $this->assertSame(['tilt', 'ballSave'], array_keys($game));
+    $this->assertSame($this->call('buildTiltYaml', $node, ['tilt' => [4]]), $game['tilt']);
+    $this->assertSame([11], $game['ballSave']['drainSwitches']);
+    // emGame is GameCore-only.
+    $this->assertArrayNotHasKey('emGame', $game);
+  }
+
+  public function testAGameCoreGameDefinesEmGameInGameYaml(): void {
+    $node = $this->node(['field_engine' => 'gamecore']);
+    $game = $this->call('buildGameYaml', $node, ['start' => [1]]);
+
+    $this->assertSame(['emGame'], array_keys($game));
+    $this->assertSame($this->call('buildEmGameYaml', $node, ['start' => [1]]), $game['emGame']);
+  }
+
+  public function testGameYamlCarriesOnlyTheGameBlocks(): void {
+    // ppuc refuses a block present in both files, so whatever lands here must
+    // be one of the three it reads from game.yaml, and nothing that belongs to
+    // the wiring.
+    $node = $this->node([
+      'field_engine' => 'gamecore',
+      'field_ball_save_enabled' => 1,
+    ]);
+    $game = $this->call('buildGameYaml', $node, [
+      'tilt' => [4],
+      'trough' => [11],
+      'troughKick' => [1],
+      'start' => [1],
+    ]);
+
+    $this->assertSame(['tilt', 'ballSave', 'emGame'], array_keys($game));
+  }
+
 }
