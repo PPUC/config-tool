@@ -16,6 +16,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\NodeInterface;
 use Drupal\ppuc_games\Form\GameImportForm;
 use Drupal\ppuc_games\Hook\SegmentLeds;
+use Drupal\ppuc_games\WiringDocument;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -92,6 +93,7 @@ class GamesController extends ControllerBase {
    */
   protected const GAME_FILENAME = 'game.yaml';
   protected const PPUC_INI_FILENAME = 'ppuc.ini';
+  protected const WIRING_FILENAME = 'wiring.md';
 
   public function __construct(protected FileSystemInterface $fileSystem, protected ExporterInterface $exporter) {}
 
@@ -1454,6 +1456,104 @@ class GamesController extends ControllerBase {
         'Content-Disposition' => $this->attachment(self::GAME_FILENAME),
       ]
     );
+  }
+
+  /**
+   * Streams the machine's wiring as Markdown, wiring.md.
+   *
+   * Every board and what is connected to which of its connectors, for someone
+   * rebuilding the machine. Written from the io-boards.yaml data, so it lists
+   * exactly what the boards are configured for.
+   */
+  public function streamWiringMarkdown(NodeInterface $node): Response {
+    if ($node->bundle() !== 'game') {
+      throw new NotFoundHttpException();
+    }
+    $objects = [];
+    $yaml = $this->buildYaml($node, $objects);
+    $document = new WiringDocument($node->getTitle(), $yaml, $this->getBoardHardware($node), $this->getWireColors($node));
+
+    return new Response(
+      $document->render(),
+      200,
+      [
+        'Content-Type' => 'text/markdown; charset=utf-8',
+        'Content-Disposition' => $this->attachment(self::WIRING_FILENAME),
+      ]
+    );
+  }
+
+  /**
+   * The cable colors entered on a game's devices, for wiring.md.
+   *
+   * A switch or output is keyed by board number and GPIO, the same pair the
+   * YAML identifies it by: a number alone is not unique, two lamps can share
+   * one. A matrix switch is keyed by its position.
+   *
+   * @return array{ports: array<int, array<int, array{0: ?string, 1: ?string}>>, matrix: array<int, array{0: ?string, 1: ?string}>}
+   */
+  protected function getWireColors(NodeInterface $game): array {
+    $storage = $this->entityTypeManager()->getStorage($game->getEntityTypeId());
+    $bundle_key = $game->getEntityType()->getKey('bundle');
+    $colors = ['ports' => [], 'matrix' => []];
+    $pair = fn (NodeInterface $device): array => [
+      $this->getStringFieldValue($device, 'field_cable_color_1'),
+      $this->getStringFieldValue($device, 'field_cable_color_2'),
+    ];
+    $hardware = $this->getBoardHardware($game);
+
+    foreach ($storage->loadByProperties(['field_game' => $game->id(), $bundle_key => 'i_o_board']) as $i_o_board) {
+      $board = (int) $i_o_board->get('field_number')->value;
+      $mapping = $hardware[$board]['mapping'] ?? [];
+      foreach ($storage->loadByProperties(['field_i_o_board' => $i_o_board->id()]) as $device) {
+        // Only what the YAML has: an unpublished device left on the same pin
+        // must not lend its colors to the one that is wired.
+        if (!$device->isPublished()) {
+          continue;
+        }
+        switch ($device->bundle()) {
+          case 'switch':
+          case 'pwm_device':
+            $gpio = $mapping[(int) $device->get('field_pin')->value] ?? NULL;
+            if ($gpio !== NULL) {
+              $colors['ports'][$board][$gpio] = $pair($device);
+            }
+            break;
+
+          case 'switch_matrix':
+            foreach ($storage->loadByProperties(['field_switch_matrix' => $device->id(), $bundle_key => 'switch_matrix_switch']) as $matrix_switch) {
+              if (!$matrix_switch->isPublished()) {
+                continue;
+              }
+              $colors['matrix'][(int) $matrix_switch->get('field_position')->value] = $pair($matrix_switch);
+            }
+            break;
+        }
+      }
+    }
+    return $colors;
+  }
+
+  /**
+   * Per board number, the board type's name and its connector pin => GPIO map.
+   *
+   * @return array<int, array{type: ?string, mapping: array<int, int>}>
+   */
+  protected function getBoardHardware(NodeInterface $game): array {
+    $storage = $this->entityTypeManager()->getStorage($game->getEntityTypeId());
+    $hardware = [];
+    foreach ($storage->loadByProperties([
+      'field_game' => $game->id(),
+      $game->getEntityType()->getKey('bundle') => 'i_o_board',
+    ]) as $i_o_board) {
+      $type = $i_o_board->get('field_io_board_type')->entity;
+      $mapping = $type ? unserialize((string) $type->field_gpio_mapping->value, ['allowed_classes' => FALSE]) : [];
+      $hardware[(int) $i_o_board->get('field_number')->value] = [
+        'type' => $type ? (string) $type->label() : NULL,
+        'mapping' => is_array($mapping) ? array_map('intval', $mapping) : [],
+      ];
+    }
+    return $hardware;
   }
 
   public function streamRulesLua(NodeInterface $node): Response {
