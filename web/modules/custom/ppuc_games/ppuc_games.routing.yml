@@ -57,6 +57,21 @@ ppuc_games.yaml:
       node:
         type: entity:node
 
+ppuc_games.game_yaml:
+  path: '/node/{node}/game-yaml'
+  defaults:
+    _controller: '\Drupal\ppuc_games\Controller\GamesController::streamGameYaml'
+    _title_callback: '\Drupal\ppuc_games\Controller\GamesController::title'
+  requirements:
+    _custom_access: '\Drupal\ppuc_games\Controller\GamesController::accessGameNode'
+    _permission: 'access content'
+    node: \d+
+  options:
+    _node_operation_route: TRUE
+    parameters:
+      node:
+        type: entity:node
+
 ppuc_games.add_rule:
   path: '/node/{node}/rules/add'
   defaults:
